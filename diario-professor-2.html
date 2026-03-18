@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Diário do Professor</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+<!-- Google Fonts: Nunito + Playfair Display -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet"/>
+
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+  // ─── Tailwind config ───────────────────────────────────────────────────────
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        fontFamily: { sans: ['Nunito', 'sans-serif'], display: ['Playfair Display', 'serif'] },
+        colors: {
+          primary: { 50:'#f0f9ff',100:'#e0f2fe',200:'#bae6fd',300:'#7dd3fc',400:'#38bdf8',500:'#0ea5e9',600:'#0284c7',700:'#0369a1',800:'#075985',900:'#0c4a6e' },
+          accent:  { 400:'#fb923c',500:'#f97316',600:'#ea580c' },
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+/* ─── CSS Variables & Base ─────────────────────────────────────────────────── */
+:root {
+  --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0;
+  --text: #1e293b; --muted: #64748b; --sidebar: #0f172a;
+  --sidebar-text: #e2e8f0; --sidebar-active: #0ea5e9;
+  --toast-bg: #1e293b;
+}
+html.dark {
+  --bg: #0f172a; --card: #1e293b; --border: #334155;
+  --text: #f1f5f9; --muted: #94a3b8; --sidebar: #020617;
+  --sidebar-text: #cbd5e1; --sidebar-active: #38bdf8;
+  --toast-bg: #334155;
+}
+* { box-sizing: border-box; margin:0; padding:0; }
+body { font-family:'Nunito',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; transition:background .3s,color .3s; }
+h1,h2,h3 { font-family:'Playfair Display',serif; }
+
+/* ─── Sidebar ──────────────────────────────────────────────────────────────── */
+#sidebar {
+  position:fixed; top:0; left:0; height:100vh; width:260px;
+  background:var(--sidebar); color:var(--sidebar-text);
+  display:flex; flex-direction:column; z-index:50;
+  transform:translateX(-100%); transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+#sidebar.open { transform:translateX(0); }
+@media(min-width:1024px){ #sidebar { transform:translateX(0); } #main-content { margin-left:260px; } }
+.nav-item {
+  display:flex; align-items:center; gap:12px; padding:10px 20px;
+  cursor:pointer; border-radius:8px; margin:2px 10px;
+  transition:background .2s,color .2s; font-weight:600; font-size:.9rem;
+}
+.nav-item:hover { background:rgba(255,255,255,.08); color:#fff; }
+.nav-item.active { background:var(--sidebar-active); color:#fff; }
+.nav-item i { width:20px; text-align:center; }
+
+/* ─── Cards ────────────────────────────────────────────────────────────────── */
+.card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+.card-sm { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; }
+
+/* ─── Inputs ───────────────────────────────────────────────────────────────── */
+.inp {
+  width:100%; padding:10px 14px; border:1.5px solid var(--border);
+  border-radius:10px; background:var(--card); color:var(--text);
+  font-family:inherit; font-size:.95rem; transition:border-color .2s;
+  outline:none;
+}
+.inp:focus { border-color:#0ea5e9; box-shadow:0 0 0 3px rgba(14,165,233,.15); }
+.inp-label { font-weight:700; font-size:.85rem; color:var(--muted); margin-bottom:4px; display:block; letter-spacing:.5px; text-transform:uppercase; }
+
+/* ─── Buttons ──────────────────────────────────────────────────────────────── */
+.btn { padding:10px 20px; border-radius:10px; font-weight:700; font-size:.9rem; cursor:pointer; border:none; transition:all .2s; display:inline-flex; align-items:center; gap:8px; font-family:inherit; }
+.btn-primary { background:#0ea5e9; color:#fff; }
+.btn-primary:hover { background:#0284c7; transform:translateY(-1px); box-shadow:0 4px 12px rgba(14,165,233,.4); }
+.btn-danger { background:#ef4444; color:#fff; }
+.btn-danger:hover { background:#dc2626; }
+.btn-ghost { background:transparent; color:var(--muted); border:1.5px solid var(--border); }
+.btn-ghost:hover { background:var(--bg); color:var(--text); }
+.btn-success { background:#22c55e; color:#fff; }
+.btn-success:hover { background:#16a34a; }
+.btn-warning { background:#f59e0b; color:#fff; }
+.btn-warning:hover { background:#d97706; }
+.btn-sm { padding:6px 14px; font-size:.82rem; border-radius:8px; }
+
+/* ─── Toast ────────────────────────────────────────────────────────────────── */
+#toast-container { position:fixed; bottom:24px; right:24px; z-index:9999; display:flex; flex-direction:column; gap:10px; }
+.toast {
+  background:var(--toast-bg); color:#fff; padding:14px 20px; border-radius:12px;
+  font-weight:600; font-size:.9rem; max-width:320px;
+  display:flex; align-items:center; gap:10px;
+  animation:slideIn .3s ease; box-shadow:0 8px 24px rgba(0,0,0,.2);
+}
+.toast.out { animation:slideOut .3s ease forwards; }
+.toast-success { border-left:4px solid #22c55e; }
+.toast-error   { border-left:4px solid #ef4444; }
+.toast-info    { border-left:4px solid #0ea5e9; }
+.toast-warning { border-left:4px solid #f59e0b; }
+@keyframes slideIn { from{transform:translateX(120px);opacity:0} to{transform:translateX(0);opacity:1} }
+@keyframes slideOut { to{transform:translateX(120px);opacity:0} }
+
+/* ─── Modal ────────────────────────────────────────────────────────────────── */
+.modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:100; display:flex; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(4px); }
+.modal-box { background:var(--card); border-radius:20px; padding:28px; max-width:520px; width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.3); animation:modalIn .25s ease; }
+@keyframes modalIn { from{transform:scale(.9);opacity:0} to{transform:scale(1);opacity:1} }
+
+/* ─── Presence badges ──────────────────────────────────────────────────────── */
+.badge-presente  { background:#dcfce7; color:#166534; border:1.5px solid #86efac; }
+.badge-ausente   { background:#fee2e2; color:#991b1b; border:1.5px solid #fca5a5; }
+.badge-justif    { background:#dbeafe; color:#1e40af; border:1.5px solid #93c5fd; }
+.badge-nd        { background:var(--bg); color:var(--muted); border:1.5px solid var(--border); }
+
+/* ─── Day-warning banner ───────────────────────────────────────────────────── */
+.day-warning {
+  background:linear-gradient(135deg,#fef3c7,#fde68a);
+  border:2px solid #f59e0b; border-radius:14px;
+  padding:16px 20px; display:flex; align-items:center; gap:12px;
+  font-weight:700; color:#92400e; font-size:1rem;
+}
+
+/* ─── Scrollbar ────────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width:6px; } ::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:99px; }
+html.dark ::-webkit-scrollbar-thumb { background:#334155; }
+
+/* ─── Login screen ─────────────────────────────────────────────────────────── */
+#login-screen {
+  min-height:100vh; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg,#0f172a 0%,#0369a1 50%,#0f172a 100%);
+}
+.login-card { background:#fff; border-radius:24px; padding:40px; width:100%; max-width:420px; box-shadow:0 24px 80px rgba(0,0,0,.3); }
+html.dark .login-card { background:#1e293b; }
+
+/* ─── Section pages ────────────────────────────────────────────────────────── */
+.page { display:none; }
+.page.active { display:block; }
+
+/* ─── Table ────────────────────────────────────────────────────────────────── */
+table { width:100%; border-collapse:collapse; }
+th { background:var(--bg); color:var(--muted); font-size:.8rem; text-transform:uppercase; letter-spacing:.5px; padding:10px 14px; text-align:left; }
+td { padding:10px 14px; border-bottom:1px solid var(--border); font-size:.9rem; }
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:var(--bg); }
+
+/* ─── Overlay for mobile sidebar ───────────────────────────────────────────── */
+#overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:49; display:none; }
+#overlay.show { display:block; }
+
+/* ─── Misc ─────────────────────────────────────────────────────────────────── */
+.color-dot { width:14px; height:14px; border-radius:50%; display:inline-block; flex-shrink:0; }
+.chip { padding:4px 10px; border-radius:99px; font-size:.78rem; font-weight:700; }
+.section-title { font-size:1.4rem; font-weight:700; color:var(--text); display:flex; align-items:center; gap:10px; }
+.divider { border:none; border-top:1px solid var(--border); margin:20px 0; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     LOGIN / CADASTRO
+═══════════════════════════════════════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="text-center mb-8">
+      <div class="text-5xl mb-3">📓</div>
+      <h1 style="font-size:1.8rem;color:#0369a1" class="font-display">Diário do Professor</h1>
+      <p class="text-sm text-gray-500 mt-1">Gestão escolar simplificada</p>
+    </div>
+
+    <!-- Login Form -->
+    <div id="form-login">
+      <div class="mb-4">
+        <label class="inp-label">Usuário</label>
+        <input id="l-user" class="inp" type="text" placeholder="seu.usuario" autocomplete="username" aria-label="Usuário"/>
+      </div>
+      <div class="mb-6">
+        <label class="inp-label">Senha</label>
+        <div class="relative">
+          <input id="l-pass" class="inp pr-10" type="password" placeholder="••••••••" autocomplete="current-password" aria-label="Senha"/>
+          <button onclick="togglePass('l-pass')" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600" aria-label="Mostrar senha"><i class="fa fa-eye"></i></button>
+        </div>
+      </div>
+      <button onclick="doLogin()" class="btn btn-primary w-full justify-center text-base py-3" style="width:100%">
+        <i class="fa fa-sign-in-alt"></i> Entrar
+      </button>
+      <p class="text-center text-sm text-gray-500 mt-4">
+        Não tem conta? <button onclick="switchForm('register')" class="text-blue-600 font-bold hover:underline">Cadastrar-se</button>
+      </p>
+    </div>
+
+    <!-- Register Form -->
+    <div id="form-register" style="display:none">
+      <div class="mb-3">
+        <label class="inp-label">Nome completo</label>
+        <input id="r-name" class="inp" type="text" placeholder="Prof. João Silva" aria-label="Nome completo"/>
+      </div>
+      <div class="mb-3">
+        <label class="inp-label">Usuário</label>
+        <input id="r-user" class="inp" type="text" placeholder="joao.silva" aria-label="Usuário"/>
+      </div>
+      <div class="mb-6">
+        <label class="inp-label">Senha (min. 6 caracteres)</label>
+        <div class="relative">
+          <input id="r-pass" class="inp pr-10" type="password" placeholder="••••••••" aria-label="Senha"/>
+          <button onclick="togglePass('r-pass')" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400" aria-label="Mostrar senha"><i class="fa fa-eye"></i></button>
+        </div>
+      </div>
+      <button onclick="doRegister()" class="btn btn-primary w-full justify-center text-base py-3" style="width:100%">
+        <i class="fa fa-user-plus"></i> Criar conta
+      </button>
+      <p class="text-center text-sm text-gray-500 mt-4">
+        Já tem conta? <button onclick="switchForm('login')" class="text-blue-600 font-bold hover:underline">Entrar</button>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     APP SHELL
+═══════════════════════════════════════════════════════════════════════════ -->
+<div id="app-shell" style="display:none">
+
+  <!-- Mobile overlay -->
+  <div id="overlay" onclick="closeSidebar()"></div>
+
+  <!-- ─── Sidebar ─────────────────────────────────────────────────────────── -->
+  <nav id="sidebar" aria-label="Menu principal">
+    <!-- Logo -->
+    <div class="p-5 flex items-center gap-3 border-b border-white/10">
+      <span class="text-2xl">📓</span>
+      <div>
+        <div class="font-display text-white font-bold text-base leading-tight">Diário</div>
+        <div id="sb-username" class="text-xs text-blue-300 truncate max-w-[150px]"></div>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <div class="flex-1 overflow-y-auto py-4 space-y-1">
+      <div class="nav-item active" onclick="goTo('dashboard')" data-page="dashboard">
+        <i class="fa fa-home"></i><span>Dashboard</span>
+      </div>
+      <div class="nav-item" onclick="goTo('lancamento')" data-page="lancamento">
+        <i class="fa fa-edit"></i><span>Lançamento do Dia</span>
+      </div>
+      <div class="nav-item" onclick="goTo('historico')" data-page="historico">
+        <i class="fa fa-history"></i><span>Histórico</span>
+      </div>
+      <div class="nav-item" onclick="goTo('relatorios')" data-page="relatorios">
+        <i class="fa fa-chart-bar"></i><span>Relatórios</span>
+      </div>
+      <hr class="border-white/10 my-2 mx-4"/>
+      <div class="px-4 py-1 text-xs font-bold text-slate-500 uppercase tracking-widest">Cadastros</div>
+      <div class="nav-item" onclick="goTo('turmas')" data-page="turmas">
+        <i class="fa fa-users"></i><span>Turmas</span>
+      </div>
+      <div class="nav-item" onclick="goTo('alunos')" data-page="alunos">
+        <i class="fa fa-user-graduate"></i><span>Alunos</span>
+      </div>
+      <div class="nav-item" onclick="goTo('disciplinas')" data-page="disciplinas">
+        <i class="fa fa-book"></i><span>Disciplinas</span>
+      </div>
+      <div class="nav-item" onclick="goTo('colegio')" data-page="colegio">
+        <i class="fa fa-school"></i><span>Colégio</span>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="p-4 border-t border-white/10">
+      <button onclick="doLogout()" class="nav-item w-full text-red-400 hover:text-red-300 hover:bg-red-500/10" aria-label="Sair">
+        <i class="fa fa-sign-out-alt"></i><span>Sair</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ─── Main content ─────────────────────────────────────────────────────── -->
+  <div id="main-content" class="min-h-screen flex flex-col">
+
+    <!-- Top bar -->
+    <header class="sticky top-0 z-40 flex items-center justify-between px-4 py-3 border-b" style="background:var(--card);border-color:var(--border)">
+      <div class="flex items-center gap-3">
+        <button onclick="openSidebar()" class="lg:hidden text-xl p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800" aria-label="Menu">
+          <i class="fa fa-bars"></i>
+        </button>
+        <h2 id="page-title" class="font-display text-lg font-bold">Dashboard</h2>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="hd-professor" class="text-sm font-semibold hidden sm:block" style="color:var(--muted)"></span>
+        <button onclick="toggleTheme()" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-lg" aria-label="Alternar tema" id="theme-btn">🌙</button>
+        <button onclick="goTo('exportar')" class="btn btn-ghost btn-sm hidden sm:flex" aria-label="Backup">
+          <i class="fa fa-download"></i> Backup
+        </button>
+      </div>
+    </header>
+
+    <!-- Pages container -->
+    <main class="flex-1 p-4 lg:p-6 max-w-6xl mx-auto w-full">
+
+      <!-- ════════════ DASHBOARD ════════════ -->
+      <section id="page-dashboard" class="page active">
+        <div id="dash-content"></div>
+      </section>
+
+      <!-- ════════════ LANÇAMENTO ════════════ -->
+      <section id="page-lancamento" class="page">
+        <div id="lanc-content"></div>
+      </section>
+
+      <!-- ════════════ HISTÓRICO ════════════ -->
+      <section id="page-historico" class="page">
+        <div id="hist-content"></div>
+      </section>
+
+      <!-- ════════════ RELATÓRIOS ════════════ -->
+      <section id="page-relatorios" class="page">
+        <div id="rel-content"></div>
+      </section>
+
+      <!-- ════════════ TURMAS ════════════ -->
+      <section id="page-turmas" class="page">
+        <div id="turm-content"></div>
+      </section>
+
+      <!-- ════════════ ALUNOS ════════════ -->
+      <section id="page-alunos" class="page">
+        <div id="alun-content"></div>
+      </section>
+
+      <!-- ════════════ DISCIPLINAS ════════════ -->
+      <section id="page-disciplinas" class="page">
+        <div id="disc-content"></div>
+      </section>
+
+      <!-- ════════════ COLÉGIO ════════════ -->
+      <section id="page-colegio" class="page">
+        <div id="col-content"></div>
+      </section>
+
+      <!-- ════════════ EXPORTAR ════════════ -->
+      <section id="page-exportar" class="page">
+        <div id="exp-content"></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container" aria-live="polite"></div>
+
+<!-- Modal container -->
+<div id="modal-container"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const uid = () => Math.random().toString(36).slice(2,10);
+const today = () => new Date().toISOString().slice(0,10);
+const fmtDate = d => { if(!d) return ''; const [y,m,dd]=d.split('-'); return `${dd}/${m}/${y}`; };
+const DIAS = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const DIAS_SHORT = ['dom','seg','ter','qua','qui','sex','sáb'];
+const dayOfWeek = (dateStr) => new Date(dateStr+'T12:00:00').getDay(); // 0=dom,1=seg,...
+
+// ─── Simple hash (SHA-256 via crypto.subtle) ───────────────────────────────
+async function hashPass(pass) {
+  const enc = new TextEncoder();
+  const buf = await crypto.subtle.digest('SHA-256', enc.encode(pass));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// ─── Toast ─────────────────────────────────────────────────────────────────
+function toast(msg, type='info', duration=3000) {
+  const icons = { success:'fa-check-circle', error:'fa-times-circle', info:'fa-info-circle', warning:'fa-exclamation-triangle' };
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.innerHTML = `<i class="fa ${icons[type]}"></i><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(()=>el.remove(),300); }, duration);
+}
+
+// ─── Modal confirm ─────────────────────────────────────────────────────────
+function confirm(msg) {
+  return new Promise(res => {
+    const el = document.createElement('div');
+    el.className = 'modal-overlay';
+    el.innerHTML = `
+      <div class="modal-box" style="max-width:380px">
+        <div class="text-4xl mb-3 text-center">⚠️</div>
+        <h3 class="font-display text-lg font-bold text-center mb-3">Confirmar ação</h3>
+        <p class="text-center mb-6" style="color:var(--muted)">${msg}</p>
+        <div class="flex gap-3 justify-center">
+          <button class="btn btn-ghost" id="c-no">Cancelar</button>
+          <button class="btn btn-danger" id="c-yes">Confirmar</button>
+        </div>
+      </div>`;
+    document.getElementById('modal-container').appendChild(el);
+    el.querySelector('#c-yes').onclick = () => { el.remove(); res(true); };
+    el.querySelector('#c-no').onclick  = () => { el.remove(); res(false); };
+  });
+}
+
+// ─── Generic modal ─────────────────────────────────────────────────────────
+function openModal(html) {
+  const el = document.createElement('div');
+  el.className = 'modal-overlay';
+  el.id = 'active-modal';
+  el.innerHTML = `<div class="modal-box">${html}</div>`;
+  el.addEventListener('click', e => { if(e.target===el) closeModal(); });
+  document.getElementById('modal-container').appendChild(el);
+}
+function closeModal() {
+  const m = document.getElementById('active-modal');
+  if(m) m.remove();
+}
+
+function togglePass(id) {
+  const el = document.getElementById(id);
+  el.type = el.type==='password' ? 'text' : 'password';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  DATA LAYER  (localStorage)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let CURRENT_USER = null; // { username, name }
+let KEY = null;          // "diario_" + username
+
+function loadData() {
+  const raw = localStorage.getItem(KEY);
+  if(!raw) return defaultData();
+  try { return JSON.parse(raw); } catch { return defaultData(); }
+}
+function saveData(d) { localStorage.setItem(KEY, JSON.stringify(d)); }
+function defaultData() {
+  return { colegio:'', turmas:[], alunos:[], disciplinas:[], lancamentos:[] };
+}
+
+// Users registry (shared)
+function getUsers() { try { return JSON.parse(localStorage.getItem('dp_users')||'{}'); } catch { return {}; } }
+function saveUsers(u) { localStorage.setItem('dp_users', JSON.stringify(u)); }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════════════════════════════════════════
+
+async function doLogin() {
+  const user = document.getElementById('l-user').value.trim().toLowerCase();
+  const pass = document.getElementById('l-pass').value;
+  if(!user||!pass) { toast('Preencha usuário e senha','error'); return; }
+  const users = getUsers();
+  if(!users[user]) { toast('Usuário não encontrado','error'); return; }
+  const h = await hashPass(pass);
+  if(users[user].hash !== h) { toast('Senha incorreta','error'); return; }
+  CURRENT_USER = { username:user, name:users[user].name };
+  KEY = 'diario_' + user;
+  startApp();
+}
+
+async function doRegister() {
+  const name = document.getElementById('r-name').value.trim();
+  const user = document.getElementById('r-user').value.trim().toLowerCase();
+  const pass = document.getElementById('r-pass').value;
+  if(!name||!user||!pass) { toast('Preencha todos os campos','error'); return; }
+  if(pass.length < 6) { toast('Senha deve ter mínimo 6 caracteres','error'); return; }
+  if(!/^[a-z0-9._]+$/.test(user)) { toast('Usuário: use apenas letras, números, ponto e underscore','error'); return; }
+  const users = getUsers();
+  if(users[user]) { toast('Usuário já existe','error'); return; }
+  const h = await hashPass(pass);
+  users[user] = { name, hash:h };
+  saveUsers(users);
+  toast('Conta criada! Faça login.','success');
+  switchForm('login');
+  document.getElementById('l-user').value = user;
+}
+
+function doLogout() {
+  CURRENT_USER = null; KEY = null;
+  document.getElementById('app-shell').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('l-pass').value='';
+}
+
+function switchForm(type) {
+  document.getElementById('form-login').style.display    = type==='login'    ? '' : 'none';
+  document.getElementById('form-register').style.display = type==='register' ? '' : 'none';
+}
+
+// Enter key support on login
+document.getElementById('l-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('l-user').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('l-pass').focus(); });
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  APP SHELL
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function startApp() {
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app-shell').style.display='block';
+  document.getElementById('sb-username').textContent = CURRENT_USER.name;
+  document.getElementById('hd-professor').textContent = 'Olá, ' + CURRENT_USER.name.split(' ')[0];
+  goTo('dashboard');
+}
+
+// ─── Theme ────────────────────────────────────────────────────────────────
+const savedTheme = localStorage.getItem('dp_theme')||'light';
+if(savedTheme==='dark') { document.documentElement.classList.add('dark'); document.getElementById('theme-btn').textContent='☀️'; }
+
+function toggleTheme() {
+  const dark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('dp_theme', dark?'dark':'light');
+  document.getElementById('theme-btn').textContent = dark ? '☀️' : '🌙';
+}
+
+// ─── Sidebar ──────────────────────────────────────────────────────────────
+function openSidebar()  { document.getElementById('sidebar').classList.add('open'); document.getElementById('overlay').classList.add('show'); }
+function closeSidebar() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('show'); }
+
+// ─── Navigation ───────────────────────────────────────────────────────────
+const PAGE_TITLES = {
+  dashboard:'Dashboard', lancamento:'Lançamento do Dia', historico:'Histórico',
+  relatorios:'Relatórios', turmas:'Turmas', alunos:'Alunos',
+  disciplinas:'Disciplinas', colegio:'Colégio', exportar:'Backup & Exportação'
+};
+
+function goTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const pg = document.getElementById('page-'+page);
+  if(pg) pg.classList.add('active');
+  const nav = document.querySelector(`[data-page="${page}"]`);
+  if(nav) nav.classList.add('active');
+  document.getElementById('page-title').textContent = PAGE_TITLES[page]||'';
+  closeSidebar();
+  renderPage(page);
+}
+
+function renderPage(page) {
+  switch(page) {
+    case 'dashboard':    renderDashboard();    break;
+    case 'lancamento':   renderLancamento();   break;
+    case 'historico':    renderHistorico();    break;
+    case 'relatorios':   renderRelatorios();   break;
+    case 'turmas':       renderTurmas();       break;
+    case 'alunos':       renderAlunos();       break;
+    case 'disciplinas':  renderDisciplinas();  break;
+    case 'colegio':      renderColegio();      break;
+    case 'exportar':     renderExportar();     break;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  DASHBOARD
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderDashboard() {
+  const d = loadData();
+  const todayStr = today();
+  const dow = dayOfWeek(todayStr); // 0=dom
+  const todayDayShort = DIAS_SHORT[dow]; // seg,ter,...
+
+  // Disciplinas de hoje (suporte a dias[] e formato antigo dia)
+  const discHoje = d.disciplinas.filter(dd => {
+    const dias = dd.dias || (dd.dia ? [dd.dia] : []);
+    return dias.includes(todayDayShort);
+  });
+
+  // Lançamentos de hoje
+  const lancHoje = d.lancamentos.filter(l => l.data === todayStr);
+
+  // Faltas totais desta semana (últimos 7 dias)
+  const semana = [];
+  for(let i=6;i>=0;i--) { const dt = new Date(); dt.setDate(dt.getDate()-i); semana.push(dt.toISOString().slice(0,10)); }
+  const lancSemana = d.lancamentos.filter(l => semana.includes(l.data));
+  let faltasSemana = 0;
+  lancSemana.forEach(l => { if(l.presencas) faltasSemana += Object.values(l.presencas).filter(v=>v.status==='ausente').length; });
+
+  const el = document.getElementById('dash-content');
+  el.innerHTML = `
+    <div class="mb-6">
+      <h2 class="font-display text-2xl font-bold mb-1">Bom dia! 👋</h2>
+      <p style="color:var(--muted)">${fmtDate(todayStr)} &nbsp;·&nbsp; ${DIAS[dow].charAt(0).toUpperCase()+DIAS[dow].slice(1)}</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      ${statCard('fa-users','Turmas',d.turmas.length,'#0ea5e9')}
+      ${statCard('fa-user-graduate','Alunos',d.alunos.length,'#8b5cf6')}
+      ${statCard('fa-book','Disciplinas',d.disciplinas.length,'#22c55e')}
+      ${statCard('fa-user-times','Faltas semana',faltasSemana,'#ef4444')}
+    </div>
+
+    <!-- Hoje -->
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="card">
+        <h3 class="section-title mb-4"><i class="fa fa-calendar-day text-blue-500"></i>Disciplinas de Hoje</h3>
+        ${discHoje.length === 0
+          ? `<p style="color:var(--muted)" class="text-sm">Nenhuma disciplina programada para hoje.</p>`
+          : discHoje.map(disc => {
+              const turmaIds = disc.turmaIds || (disc.turmaId ? [disc.turmaId] : []);
+              const turmasNomes = turmaIds.map(tid => d.turmas.find(t=>t.id===tid)?.nome).filter(Boolean);
+              const lancado = lancHoje.find(l=>l.disciplinaId===disc.id);
+              return `<div class="card-sm mb-3 flex items-center gap-3 cursor-pointer" onclick="goTo('lancamento')">
+                <span class="color-dot" style="background:${disc.cor||'#0ea5e9'}"></span>
+                <div class="flex-1">
+                  <div class="font-bold text-sm">${disc.nome}</div>
+                  <div class="text-xs" style="color:var(--muted)">${turmasNomes.join(', ')||'—'}</div>
+                </div>
+                ${lancado
+                  ? `<span class="chip" style="background:#dcfce7;color:#166534">✓ Lançado</span>`
+                  : `<span class="chip" style="background:#fef3c7;color:#92400e">Pendente</span>`}
+              </div>`;
+            }).join('')}
+      </div>
+
+      <div class="card">
+        <h3 class="section-title mb-4"><i class="fa fa-clipboard-list text-orange-500"></i>Lançamentos de Hoje</h3>
+        ${lancHoje.length === 0
+          ? `<p style="color:var(--muted)" class="text-sm">Nenhum lançamento feito hoje ainda.</p>`
+          : lancHoje.map(l => {
+              const disc = d.disciplinas.find(dd=>dd.id===l.disciplinaId);
+              const presentes = Object.values(l.presencas||{}).filter(v=>v.status==='presente').length;
+              const total = Object.keys(l.presencas||{}).length;
+              return `<div class="card-sm mb-3 flex items-center gap-3">
+                <span class="color-dot" style="background:${disc?.cor||'#0ea5e9'}"></span>
+                <div class="flex-1">
+                  <div class="font-bold text-sm">${disc?disc.nome:'—'}</div>
+                  <div class="text-xs" style="color:var(--muted)">${presentes}/${total} presentes</div>
+                </div>
+                <button onclick="editLancamento('${l.id}')" class="btn btn-ghost btn-sm"><i class="fa fa-edit"></i></button>
+              </div>`;
+            }).join('')}
+      </div>
+    </div>
+
+    <!-- Quick actions -->
+    <div class="card mt-6">
+      <h3 class="section-title mb-4"><i class="fa fa-bolt text-yellow-500"></i>Ações rápidas</h3>
+      <div class="flex flex-wrap gap-3">
+        <button onclick="goTo('lancamento')" class="btn btn-primary"><i class="fa fa-edit"></i> Novo lançamento</button>
+        <button onclick="goTo('alunos')" class="btn btn-ghost"><i class="fa fa-user-plus"></i> Adicionar aluno</button>
+        <button onclick="goTo('relatorios')" class="btn btn-ghost"><i class="fa fa-chart-bar"></i> Ver relatórios</button>
+        <button onclick="goTo('exportar')" class="btn btn-ghost"><i class="fa fa-download"></i> Exportar backup</button>
+      </div>
+    </div>
+  `;
+}
+
+function statCard(icon, label, value, color) {
+  return `<div class="card-sm flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white text-lg flex-shrink-0" style="background:${color}">
+      <i class="fa ${icon}"></i>
+    </div>
+    <div>
+      <div class="text-2xl font-bold">${value}</div>
+      <div class="text-xs font-semibold" style="color:var(--muted)">${label}</div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  COLÉGIO
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderColegio() {
+  const d = loadData();
+  document.getElementById('col-content').innerHTML = `
+    <div class="card max-w-lg">
+      <h3 class="section-title mb-6"><i class="fa fa-school text-blue-500"></i>Nome do Colégio</h3>
+      <div class="mb-4">
+        <label class="inp-label">Nome da instituição</label>
+        <input id="col-nome" class="inp" type="text" value="${d.colegio||''}" placeholder="Ex: E.E. Professor José Silva" aria-label="Nome do colégio"/>
+      </div>
+      <button onclick="saveColegio()" class="btn btn-primary"><i class="fa fa-save"></i> Salvar</button>
+    </div>
+  `;
+}
+
+function saveColegio() {
+  const d = loadData();
+  d.colegio = document.getElementById('col-nome').value.trim();
+  saveData(d);
+  toast('Colégio salvo com sucesso!','success');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  TURMAS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderTurmas() {
+  const d = loadData();
+  document.getElementById('turm-content').innerHTML = `
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="section-title"><i class="fa fa-users text-blue-500"></i>Turmas</h3>
+      <button onclick="openModalTurma()" class="btn btn-primary btn-sm"><i class="fa fa-plus"></i> Nova turma</button>
+    </div>
+    ${d.turmas.length === 0
+      ? `<div class="card text-center py-12"><div class="text-5xl mb-3">🏫</div><p style="color:var(--muted)">Nenhuma turma cadastrada.</p><button onclick="openModalTurma()" class="btn btn-primary mt-4"><i class="fa fa-plus"></i> Adicionar turma</button></div>`
+      : `<div class="card p-0 overflow-hidden">
+          <table>
+            <thead><tr><th>Nome</th><th>Ano</th><th>Alunos</th><th></th></tr></thead>
+            <tbody>
+              ${d.turmas.map(t => {
+                const qtd = d.alunos.filter(a=>a.turmaId===t.id).length;
+                return `<tr>
+                  <td class="font-semibold">${t.nome}</td>
+                  <td>${t.ano||'—'}</td>
+                  <td><span class="chip" style="background:#e0f2fe;color:#0369a1">${qtd} aluno${qtd!==1?'s':''}</span></td>
+                  <td class="text-right">
+                    <button onclick="openModalTurma('${t.id}')" class="btn btn-ghost btn-sm mr-1"><i class="fa fa-edit"></i></button>
+                    <button onclick="deleteTurma('${t.id}')" class="btn btn-danger btn-sm"><i class="fa fa-trash"></i></button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`}
+  `;
+}
+
+function openModalTurma(id=null) {
+  const d = loadData();
+  const t = id ? d.turmas.find(x=>x.id===id) : null;
+  openModal(`
+    <h3 class="font-display text-xl font-bold mb-6">${t?'Editar':'Nova'} Turma</h3>
+    <div class="mb-4">
+      <label class="inp-label">Nome da turma</label>
+      <input id="mt-nome" class="inp" type="text" value="${t?t.nome:''}" placeholder="Ex: 3º A" aria-label="Nome da turma"/>
+    </div>
+    <div class="mb-6">
+      <label class="inp-label">Ano letivo</label>
+      <input id="mt-ano" class="inp" type="text" value="${t?t.ano||'':''}" placeholder="Ex: 2025" aria-label="Ano letivo"/>
+    </div>
+    <div class="flex gap-3 justify-end">
+      <button onclick="closeModal()" class="btn btn-ghost">Cancelar</button>
+      <button onclick="saveTurma('${id||''}')" class="btn btn-primary"><i class="fa fa-save"></i> Salvar</button>
+    </div>
+  `);
+  setTimeout(()=>document.getElementById('mt-nome').focus(),100);
+}
+
+function saveTurma(id) {
+  const nome = document.getElementById('mt-nome').value.trim();
+  const ano  = document.getElementById('mt-ano').value.trim();
+  if(!nome) { toast('Informe o nome da turma','error'); return; }
+  const d = loadData();
+  if(id) {
+    const t = d.turmas.find(x=>x.id===id);
+    if(t) { t.nome=nome; t.ano=ano; }
+  } else {
+    d.turmas.push({ id:uid(), nome, ano });
+  }
+  saveData(d); closeModal(); renderTurmas();
+  toast(id ? 'Turma atualizada!' : 'Turma cadastrada!','success');
+}
+
+async function deleteTurma(id) {
+  if(!await confirm('Excluir esta turma? Os alunos vinculados serão desassociados.')) return;
+  const d = loadData();
+  d.turmas = d.turmas.filter(t=>t.id!==id);
+  d.alunos.forEach(a=>{ if(a.turmaId===id) a.turmaId=null; });
+  d.disciplinas.forEach(di=>{
+    // formato novo
+    if(di.turmaIds) di.turmaIds = di.turmaIds.filter(tid=>tid!==id);
+    // formato antigo (compatibilidade)
+    if(di.turmaId===id) di.turmaId=null;
+  });
+  saveData(d); renderTurmas();
+  toast('Turma excluída','info');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  ALUNOS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderAlunos() {
+  const d = loadData();
+  const turmasOpts = d.turmas.map(t=>`<option value="${t.id}">${t.nome}</option>`).join('');
+  document.getElementById('alun-content').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <h3 class="section-title"><i class="fa fa-user-graduate text-purple-500"></i>Alunos</h3>
+      <div class="flex gap-2">
+        <button onclick="openImportCSV()" class="btn btn-ghost btn-sm"><i class="fa fa-file-csv"></i> Importar CSV</button>
+        <button onclick="openModalAluno()" class="btn btn-primary btn-sm"><i class="fa fa-plus"></i> Novo aluno</button>
+      </div>
+    </div>
+    <div class="card-sm mb-4 flex flex-wrap gap-3">
+      <div class="flex-1 min-w-[160px]">
+        <label class="inp-label">Filtrar por turma</label>
+        <select id="filtro-turma-aluno" class="inp" onchange="renderAlunos()" aria-label="Filtrar turma">
+          <option value="">Todas as turmas</option>${turmasOpts}
+        </select>
+      </div>
+      <div class="flex-1 min-w-[160px]">
+        <label class="inp-label">Buscar aluno</label>
+        <input id="filtro-busca-aluno" class="inp" type="text" placeholder="Nome ou matrícula" oninput="renderAlunos()" aria-label="Buscar aluno"/>
+      </div>
+    </div>
+    ${renderAlunosTable(d)}
+  `;
+}
+
+function renderAlunosTable(d) {
+  const turmaFiltro = document.getElementById('filtro-turma-aluno')?.value||'';
+  const busca = (document.getElementById('filtro-busca-aluno')?.value||'').toLowerCase();
+  let lista = d.alunos;
+  if(turmaFiltro) lista = lista.filter(a=>a.turmaId===turmaFiltro);
+  if(busca) lista = lista.filter(a=>a.nome.toLowerCase().includes(busca)||a.matricula.toLowerCase().includes(busca));
+  if(!lista.length) return `<div class="card text-center py-10"><div class="text-5xl mb-3">🎓</div><p style="color:var(--muted)">Nenhum aluno encontrado.</p><button onclick="openModalAluno()" class="btn btn-primary mt-4"><i class="fa fa-plus"></i> Adicionar aluno</button></div>`;
+  return `<div class="card p-0 overflow-hidden">
+    <table>
+      <thead><tr><th>Foto</th><th>Nome</th><th>Matrícula</th><th>Turma</th><th></th></tr></thead>
+      <tbody>
+        ${lista.map(a => {
+          const turma = d.turmas.find(t=>t.id===a.turmaId);
+          const foto = a.foto ? `<img src="${a.foto}" alt="${a.nome}" class="w-8 h-8 rounded-full object-cover"/>` : `<div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold" style="background:#0ea5e9">${a.nome[0]}</div>`;
+          return `<tr>
+            <td>${foto}</td>
+            <td class="font-semibold">${a.nome}</td>
+            <td class="font-mono text-sm">${a.matricula}</td>
+            <td>${turma?`<span class="chip" style="background:#e0f2fe;color:#0369a1">${turma.nome}</span>`:'—'}</td>
+            <td class="text-right">
+              <button onclick="openModalAluno('${a.id}')" class="btn btn-ghost btn-sm mr-1"><i class="fa fa-edit"></i></button>
+              <button onclick="deleteAluno('${a.id}')" class="btn btn-danger btn-sm"><i class="fa fa-trash"></i></button>
+            </td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function openModalAluno(id=null) {
+  const d = loadData();
+  const a = id ? d.alunos.find(x=>x.id===id) : null;
+  const turmasOpts = d.turmas.map(t=>`<option value="${t.id}" ${a&&a.turmaId===t.id?'selected':''}>${t.nome}</option>`).join('');
+  openModal(`
+    <h3 class="font-display text-xl font-bold mb-6">${a?'Editar':'Novo'} Aluno</h3>
+    <div class="mb-3">
+      <label class="inp-label">Nome completo</label>
+      <input id="ma-nome" class="inp" type="text" value="${a?a.nome:''}" placeholder="Nome do aluno" aria-label="Nome do aluno"/>
+    </div>
+    <div class="mb-3">
+      <label class="inp-label">Matrícula</label>
+      <input id="ma-mat" class="inp" type="text" value="${a?a.matricula:''}" placeholder="Ex: 2025001" aria-label="Matrícula"/>
+    </div>
+    <div class="mb-3">
+      <label class="inp-label">Turma</label>
+      <select id="ma-turma" class="inp" aria-label="Turma">
+        <option value="">Selecione a turma</option>${turmasOpts}
+      </select>
+    </div>
+    <div class="mb-6">
+      <label class="inp-label">Foto (URL ou base64)</label>
+      <input id="ma-foto" class="inp" type="text" value="${a?a.foto||'':''}" placeholder="https://... ou cole base64" aria-label="URL da foto"/>
+    </div>
+    <div class="flex gap-3 justify-end">
+      <button onclick="closeModal()" class="btn btn-ghost">Cancelar</button>
+      <button onclick="saveAluno('${id||''}')" class="btn btn-primary"><i class="fa fa-save"></i> Salvar</button>
+    </div>
+  `);
+  setTimeout(()=>document.getElementById('ma-nome').focus(),100);
+}
+
+function saveAluno(id) {
+  const nome = document.getElementById('ma-nome').value.trim();
+  const mat  = document.getElementById('ma-mat').value.trim();
+  const turmaId = document.getElementById('ma-turma').value;
+  const foto = document.getElementById('ma-foto').value.trim();
+  if(!nome) { toast('Informe o nome do aluno','error'); return; }
+  if(!mat)  { toast('Informe a matrícula','error'); return; }
+  const d = loadData();
+  if(id) {
+    const a = d.alunos.find(x=>x.id===id);
+    if(a) Object.assign(a, { nome, matricula:mat, turmaId:turmaId||null, foto:foto||null });
+  } else {
+    d.alunos.push({ id:uid(), nome, matricula:mat, turmaId:turmaId||null, foto:foto||null });
+  }
+  saveData(d); closeModal(); renderAlunos();
+  toast(id?'Aluno atualizado!':'Aluno cadastrado!','success');
+}
+
+async function deleteAluno(id) {
+  if(!await confirm('Excluir este aluno?')) return;
+  const d = loadData();
+  d.alunos = d.alunos.filter(a=>a.id!==id);
+  saveData(d); renderAlunos();
+  toast('Aluno excluído','info');
+}
+
+// ─── Importar CSV de alunos ────────────────────────────────────────────────
+function openImportCSV() {
+  const d = loadData();
+  const turmasOpts = d.turmas.map(t=>`<option value="${t.id}">${t.nome}</option>`).join('');
+  openModal(`
+    <h3 class="font-display text-xl font-bold mb-2">Importar Alunos via CSV</h3>
+    <p class="text-sm mb-4" style="color:var(--muted)">O arquivo CSV deve ter as colunas: <strong>nome, matricula</strong> (com cabeçalho).</p>
+    <div class="mb-3">
+      <label class="inp-label">Turma destino</label>
+      <select id="csv-turma" class="inp" aria-label="Turma para importação">
+        <option value="">Sem turma</option>${turmasOpts}
+      </select>
+    </div>
+    <div class="mb-4">
+      <label class="inp-label">Arquivo CSV</label>
+      <input type="file" id="csv-file" accept=".csv" class="inp" aria-label="Arquivo CSV"/>
+    </div>
+    <div class="flex gap-3 justify-end">
+      <button onclick="closeModal()" class="btn btn-ghost">Cancelar</button>
+      <button onclick="importCSV()" class="btn btn-primary"><i class="fa fa-file-import"></i> Importar</button>
+    </div>
+  `);
+}
+
+function importCSV() {
+  const file = document.getElementById('csv-file').files[0];
+  const turmaId = document.getElementById('csv-turma').value;
+  if(!file) { toast('Selecione um arquivo','error'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const lines = e.target.result.split('\n').map(l=>l.trim()).filter(Boolean);
+    const header = lines[0].toLowerCase().split(',');
+    const iNome = header.indexOf('nome');
+    const iMat  = header.indexOf('matricula');
+    if(iNome<0||iMat<0) { toast('CSV inválido: precisa das colunas nome e matricula','error'); return; }
+    const d = loadData();
+    let count = 0;
+    for(let i=1;i<lines.length;i++) {
+      const cols = lines[i].split(',');
+      const nome = (cols[iNome]||'').trim();
+      const mat  = (cols[iMat]||'').trim();
+      if(!nome||!mat) continue;
+      if(!d.alunos.find(a=>a.matricula===mat)) {
+        d.alunos.push({ id:uid(), nome, matricula:mat, turmaId:turmaId||null, foto:null });
+        count++;
+      }
+    }
+    saveData(d); closeModal(); renderAlunos();
+    toast(`${count} aluno(s) importado(s)!`,'success');
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  DISCIPLINAS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const CORES_DISC = ['#0ea5e9','#8b5cf6','#22c55e','#f97316','#ef4444','#ec4899','#14b8a6','#f59e0b'];
+
+function renderDisciplinas() {
+  const d = loadData();
+  document.getElementById('disc-content').innerHTML = `
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="section-title"><i class="fa fa-book text-green-500"></i>Disciplinas</h3>
+      <button onclick="openModalDisc()" class="btn btn-primary btn-sm"><i class="fa fa-plus"></i> Nova disciplina</button>
+    </div>
+    ${d.disciplinas.length === 0
+      ? `<div class="card text-center py-12"><div class="text-5xl mb-3">📚</div><p style="color:var(--muted)">Nenhuma disciplina cadastrada.</p><button onclick="openModalDisc()" class="btn btn-primary mt-4"><i class="fa fa-plus"></i> Adicionar disciplina</button></div>`
+      : `<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${d.disciplinas.map(disc => {
+            // suporte a formato antigo (dia string) e novo (dias array)
+            const dias = disc.dias || (disc.dia ? [disc.dia] : []);
+            const turmaIds = disc.turmaIds || (disc.turmaId ? [disc.turmaId] : []);
+            const turmasDisc = turmaIds.map(tid => d.turmas.find(t=>t.id===tid)).filter(Boolean);
+            return `<div class="card-sm flex flex-col gap-3">
+              <div class="flex items-center gap-3">
+                <span class="color-dot w-4 h-4 flex-shrink-0" style="background:${disc.cor||'#0ea5e9'}"></span>
+                <div class="font-bold flex-1">${disc.nome}</div>
+                <div class="flex gap-1">
+                  <button onclick="openModalDisc('${disc.id}')" class="btn btn-ghost btn-sm p-1 px-2" aria-label="Editar"><i class="fa fa-edit"></i></button>
+                  <button onclick="deleteDisc('${disc.id}')" class="btn btn-danger btn-sm p-1 px-2" aria-label="Excluir"><i class="fa fa-trash"></i></button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2 text-sm">
+                ${dias.map(dia=>`<span class="chip font-bold" style="background:${disc.cor||'#0ea5e9'}22;color:${disc.cor||'#0ea5e9'}">${dia.toUpperCase()}</span>`).join('')}
+                ${turmasDisc.map(t=>`<span class="chip" style="background:#e0f2fe;color:#0369a1">${t.nome}</span>`).join('')}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>`}
+  `;
+}
+
+function openModalDisc(id=null) {
+  const d = loadData();
+  const disc = id ? d.disciplinas.find(x=>x.id===id) : null;
+
+  // Suporte a formato antigo (dia string) e novo (dias array)
+  const diasAtivos = disc ? (disc.dias || (disc.dia ? [disc.dia] : [])) : [];
+  const turmasAtivas = disc ? (disc.turmaIds || (disc.turmaId ? [disc.turmaId] : [])) : [];
+
+  const DIAS_INFO = [
+    { val:'seg', label:'Seg', full:'Segunda' },
+    { val:'ter', label:'Ter', full:'Terça'   },
+    { val:'qua', label:'Qua', full:'Quarta'  },
+    { val:'qui', label:'Qui', full:'Quinta'  },
+    { val:'sex', label:'Sex', full:'Sexta'   },
+  ];
+
+  const diasHtml = DIAS_INFO.map(({ val, label, full }) => {
+    const ativo = diasAtivos.includes(val);
+    return `<button type="button"
+      onclick="toggleDiaDisc('${val}', this)"
+      data-dia="${val}"
+      class="dia-disc-btn flex flex-col items-center justify-center w-14 h-14 rounded-xl border-2 font-bold text-sm transition-all"
+      style="border-color:${ativo?'#0ea5e9':'var(--border)'};background:${ativo?'#0ea5e9':'var(--card)'};color:${ativo?'#fff':'var(--muted)'}"
+      aria-pressed="${ativo}" aria-label="${full}">
+      <span class="text-base">${label}</span>
+      <span class="text-xs font-normal opacity-75">${full}</span>
+    </button>`;
+  }).join('');
+
+  const turmasHtml = d.turmas.length === 0
+    ? `<p class="text-sm" style="color:var(--muted)">Nenhuma turma cadastrada. <button onclick="closeModal();goTo('turmas')" class="text-blue-500 underline">Cadastrar turmas</button></p>`
+    : d.turmas.map(t => {
+        const checked = turmasAtivas.includes(t.id);
+        return `<label class="flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-slate-800 border-2 ${checked?'border-blue-400 bg-blue-50 dark:bg-blue-900/20':'border-transparent'}" id="lbl-turma-${t.id}">
+          <input type="checkbox" class="turma-disc-cb w-4 h-4 accent-blue-500" value="${t.id}" ${checked?'checked':''}
+            onchange="toggleTurmaDisc('${t.id}', this)" aria-label="${t.nome}"/>
+          <span class="font-semibold text-sm">${t.nome}</span>
+          ${t.ano?`<span class="text-xs ml-auto" style="color:var(--muted)">${t.ano}</span>`:''}
+        </label>`;
+      }).join('');
+
+  const coresHtml = CORES_DISC.map(c => `<button type="button" onclick="selectCorDisc('${c}')" class="w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 cor-disc-btn" data-cor="${c}" style="background:${c};border-color:${disc&&disc.cor===c?'#fff':'transparent'}"></button>`).join('');
+
+  openModal(`
+    <h3 class="font-display text-xl font-bold mb-6">${disc?'Editar':'Nova'} Disciplina</h3>
+    <div class="mb-4">
+      <label class="inp-label">Nome da disciplina</label>
+      <input id="md-nome" class="inp" type="text" value="${disc?disc.nome:''}" placeholder="Ex: Matemática" aria-label="Nome da disciplina"/>
+    </div>
+
+    <div class="mb-4">
+      <label class="inp-label mb-2 block">Dias da semana <span class="normal-case font-normal text-xs">(selecione um ou mais)</span></label>
+      <div class="flex gap-2 flex-wrap" id="dias-disc-container">${diasHtml}</div>
+      <input type="hidden" id="md-dias" value="${diasAtivos.join(',')}"/>
+    </div>
+
+    <div class="mb-4">
+      <label class="inp-label mb-2 block">Turmas <span class="normal-case font-normal text-xs">(selecione uma ou mais)</span></label>
+      <div class="space-y-1 max-h-48 overflow-y-auto pr-1" id="turmas-disc-container">${turmasHtml}</div>
+      <input type="hidden" id="md-turmas" value="${turmasAtivas.join(',')}"/>
+    </div>
+
+    <div class="mb-6">
+      <label class="inp-label">Cor de identificação</label>
+      <div class="flex gap-2 flex-wrap mt-2">${coresHtml}</div>
+      <input type="hidden" id="md-cor" value="${disc?disc.cor||CORES_DISC[0]:CORES_DISC[0]}"/>
+    </div>
+    <div class="flex gap-3 justify-end">
+      <button onclick="closeModal()" class="btn btn-ghost">Cancelar</button>
+      <button onclick="saveDisc('${id||''}')" class="btn btn-primary"><i class="fa fa-save"></i> Salvar</button>
+    </div>
+  `);
+
+  setTimeout(() => {
+    document.getElementById('md-nome').focus();
+    const cur = disc ? disc.cor||CORES_DISC[0] : CORES_DISC[0];
+    document.querySelectorAll('.cor-disc-btn').forEach(b => {
+      b.style.borderColor = b.dataset.cor === cur ? '#fff' : 'transparent';
+      b.style.transform   = b.dataset.cor === cur ? 'scale(1.2)' : '';
+    });
+  }, 60);
+}
+
+function toggleDiaDisc(val, btn) {
+  const hidden = document.getElementById('md-dias');
+  let dias = hidden.value ? hidden.value.split(',').filter(Boolean) : [];
+  if(dias.includes(val)) {
+    dias = dias.filter(d=>d!==val);
+    btn.style.borderColor = 'var(--border)';
+    btn.style.background  = 'var(--card)';
+    btn.style.color       = 'var(--muted)';
+    btn.setAttribute('aria-pressed','false');
+  } else {
+    dias.push(val);
+    btn.style.borderColor = '#0ea5e9';
+    btn.style.background  = '#0ea5e9';
+    btn.style.color       = '#fff';
+    btn.setAttribute('aria-pressed','true');
+  }
+  hidden.value = dias.join(',');
+}
+
+function toggleTurmaDisc(tid, cb) {
+  const hidden = document.getElementById('md-turmas');
+  let ids = hidden.value ? hidden.value.split(',').filter(Boolean) : [];
+  const lbl = document.getElementById('lbl-turma-'+tid);
+  if(cb.checked) {
+    if(!ids.includes(tid)) ids.push(tid);
+    if(lbl) { lbl.style.borderColor='#60a5fa'; lbl.style.background='rgba(59,130,246,.08)'; }
+  } else {
+    ids = ids.filter(x=>x!==tid);
+    if(lbl) { lbl.style.borderColor='transparent'; lbl.style.background=''; }
+  }
+  hidden.value = ids.join(',');
+}
+
+function selectCorDisc(cor) {
+  document.getElementById('md-cor').value = cor;
+  document.querySelectorAll('.cor-disc-btn').forEach(b => {
+    b.style.borderColor = b.dataset.cor===cor ? '#fff' : 'transparent';
+    b.style.transform   = b.dataset.cor===cor ? 'scale(1.2)' : '';
+  });
+}
+
+function saveDisc(id) {
+  const nome    = document.getElementById('md-nome').value.trim();
+  const diasRaw = document.getElementById('md-dias').value;
+  const turmasRaw = document.getElementById('md-turmas').value;
+  const cor     = document.getElementById('md-cor').value;
+
+  const dias    = diasRaw ? diasRaw.split(',').filter(Boolean) : [];
+  const turmaIds= turmasRaw ? turmasRaw.split(',').filter(Boolean) : [];
+
+  if(!nome)         { toast('Informe o nome da disciplina','error'); return; }
+  if(!dias.length)  { toast('Selecione pelo menos um dia da semana','error'); return; }
+
+  const d = loadData();
+  if(id) {
+    const disc = d.disciplinas.find(x=>x.id===id);
+    if(disc) Object.assign(disc, { nome, dias, turmaIds, cor,
+      // limpar campos do formato antigo
+      dia: undefined, turmaId: undefined });
+  } else {
+    d.disciplinas.push({ id:uid(), nome, dias, turmaIds, cor });
+  }
+  saveData(d); closeModal(); renderDisciplinas();
+  toast(id?'Disciplina atualizada!':'Disciplina cadastrada!','success');
+}
+
+async function deleteDisc(id) {
+  if(!await confirm('Excluir esta disciplina?')) return;
+  const d = loadData();
+  d.disciplinas = d.disciplinas.filter(x=>x.id!==id);
+  saveData(d); renderDisciplinas();
+  toast('Disciplina excluída','info');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  LANÇAMENTO DO DIA
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let lancState = {
+  disciplinaId: null,
+  turmaId: null,   // turma selecionada para este lançamento
+  data: today(),
+  presencas: {},   // { alunoId: { status:'presente'|'ausente'|'justificado', obs:'' } }
+  conteudo: '',
+  pontos: {}       // { alunoId: { valor:0, obs:'' } }
+};
+
+function renderLancamento(editId=null) {
+  const d = loadData();
+  const discOpts = d.disciplinas.map(disc => {
+    const dias = disc.dias || (disc.dia ? [disc.dia] : []);
+    const diasLabel = dias.map(x=>x.toUpperCase()).join(', ');
+    return `<option value="${disc.id}">${disc.nome} (${diasLabel||'?'})</option>`;
+  }).join('');
+
+  if(editId) {
+    const lanc = d.lancamentos.find(l=>l.id===editId);
+    if(lanc) {
+      lancState = { disciplinaId:lanc.disciplinaId, turmaId:lanc.turmaId||null,
+        data:lanc.data, presencas:JSON.parse(JSON.stringify(lanc.presencas||{})),
+        conteudo:lanc.conteudo||'', pontos:JSON.parse(JSON.stringify(lanc.pontos||{})),
+        editId };
+    }
+  }
+
+  document.getElementById('lanc-content').innerHTML = `
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+      <div>
+        <label class="inp-label">Disciplina</label>
+        <select id="lanc-disc" class="inp" onchange="onLancDiscChange()" aria-label="Disciplina">
+          <option value="">Selecione a disciplina</option>${discOpts}
+        </select>
+      </div>
+      <div id="lanc-turma-wrap" style="display:none">
+        <label class="inp-label">Turma</label>
+        <select id="lanc-turma" class="inp" onchange="onLancTurmaChange()" aria-label="Turma">
+          <option value="">Selecione a turma</option>
+        </select>
+      </div>
+      <div>
+        <label class="inp-label">Data</label>
+        <input id="lanc-data" class="inp" type="date" value="${lancState.data}" onchange="onLancDataChange()" aria-label="Data do lançamento" max="${today()}"/>
+      </div>
+      <div class="flex items-end">
+        <button onclick="salvarLancamento()" class="btn btn-success w-full"><i class="fa fa-save"></i> Salvar lançamento</button>
+      </div>
+    </div>
+
+    <div id="lanc-warning"></div>
+    <div id="lanc-body"></div>
+  `;
+
+  if(lancState.disciplinaId) {
+    document.getElementById('lanc-disc').value = lancState.disciplinaId;
+    buildTurmaSelect(); // popula o select de turmas
+    buildLancBody();
+  }
+}
+
+// Popula (ou esconde) o seletor de turma conforme a disciplina escolhida
+function buildTurmaSelect() {
+  const d = loadData();
+  const disc = d.disciplinas.find(x=>x.id===lancState.disciplinaId);
+  const wrap = document.getElementById('lanc-turma-wrap');
+  const sel  = document.getElementById('lanc-turma');
+  if(!disc) { wrap.style.display='none'; return; }
+
+  const turmaIds = disc.turmaIds || (disc.turmaId ? [disc.turmaId] : []);
+  const turmas = turmaIds.map(tid=>d.turmas.find(t=>t.id===tid)).filter(Boolean);
+
+  if(turmas.length === 0) {
+    // Disciplina sem turma vinculada — esconde o seletor
+    wrap.style.display = 'none';
+    lancState.turmaId = null;
+    return;
+  }
+
+  if(turmas.length === 1) {
+    // Apenas uma turma — seleciona automaticamente e esconde o seletor
+    lancState.turmaId = turmas[0].id;
+    wrap.style.display = 'none';
+    return;
+  }
+
+  // Múltiplas turmas — exibe o seletor
+  wrap.style.display = 'block';
+  sel.innerHTML = `<option value="">— Selecione a turma —</option>` +
+    turmas.map(t=>`<option value="${t.id}" ${lancState.turmaId===t.id?'selected':''}>${t.nome}${t.ano?' ('+t.ano+')':''}</option>`).join('');
+}
+
+function onLancDiscChange() {
+  lancState.disciplinaId = document.getElementById('lanc-disc').value;
+  lancState.turmaId  = null;
+  lancState.presencas = {};
+  lancState.pontos    = {};
+  buildTurmaSelect();
+  buildLancBody();
+}
+
+function onLancTurmaChange() {
+  lancState.turmaId   = document.getElementById('lanc-turma').value || null;
+  lancState.presencas = {};
+  lancState.pontos    = {};
+  buildLancBody();
+}
+
+function onLancDataChange() {
+  lancState.data = document.getElementById('lanc-data').value;
+  buildLancBody();
+}
+
+function buildLancBody() {
+  const d = loadData();
+  const disc = d.disciplinas.find(x=>x.id===lancState.disciplinaId);
+  if(!disc) { document.getElementById('lanc-body').innerHTML=''; document.getElementById('lanc-warning').innerHTML=''; return; }
+
+  // Day validation — suporte a dias[] e formato antigo dia
+  const dow = dayOfWeek(lancState.data);
+  const dayShort = DIAS_SHORT[dow];
+  const warnEl = document.getElementById('lanc-warning');
+  const dias = disc.dias || (disc.dia ? [disc.dia] : []);
+  const diasNome = {'seg':'segunda-feira','ter':'terça-feira','qua':'quarta-feira','qui':'quinta-feira','sex':'sexta-feira'};
+
+  if(!dias.includes(dayShort) && dayShort !== 'dom' && dayShort !== 'sáb') {
+    const diasFormatados = dias.map(d=>diasNome[d]||d).join(', ');
+    warnEl.innerHTML = `<div class="day-warning mb-4">
+      <i class="fa fa-exclamation-triangle text-2xl"></i>
+      <div>
+        <div class="text-base font-bold">⚠️ Atenção: dia errado!</div>
+        <div class="text-sm font-semibold mt-1">Esta disciplina é ministrada às <strong>${diasFormatados}</strong>.<br>A data selecionada é ${DIAS[dow]}. Verifique antes de salvar.</div>
+      </div>
+    </div>`;
+  } else {
+    warnEl.innerHTML='';
+  }
+
+  // Turmas da disciplina
+  const turmaIds = disc.turmaIds || (disc.turmaId ? [disc.turmaId] : []);
+
+  // Se há múltiplas turmas e nenhuma foi selecionada ainda, pede para escolher
+  if(turmaIds.length > 1 && !lancState.turmaId) {
+    document.getElementById('lanc-body').innerHTML = `
+      <div class="card text-center py-10">
+        <div class="text-4xl mb-3">🏫</div>
+        <p class="font-semibold mb-1">Selecione a turma acima</p>
+        <p class="text-sm" style="color:var(--muted)">Esta disciplina está vinculada a mais de uma turma.<br>Escolha qual turma deseja lançar.</p>
+      </div>`;
+    return;
+  }
+
+  // Filtrar alunos: turma selecionada > turma única > todos
+  let alunos;
+  if(lancState.turmaId) {
+    alunos = d.alunos.filter(a => a.turmaId === lancState.turmaId);
+  } else if(turmaIds.length === 1) {
+    alunos = d.alunos.filter(a => a.turmaId === turmaIds[0]);
+  } else {
+    alunos = d.alunos; // disciplina sem turma definida — mostra todos
+  }
+
+  // Nome da turma ativa para exibir no cabeçalho
+  const turmaAtiva = lancState.turmaId
+    ? d.turmas.find(t=>t.id===lancState.turmaId)
+    : turmaIds.length===1 ? d.turmas.find(t=>t.id===turmaIds[0]) : null;
+
+  if(!alunos.length) {
+    document.getElementById('lanc-body').innerHTML = `<div class="card text-center py-8"><div class="text-4xl mb-2">👤</div><p style="color:var(--muted)">Nenhum aluno vinculado a esta turma.</p><button onclick="goTo('alunos')" class="btn btn-primary mt-3">Cadastrar alunos</button></div>`;
+    return;
+  }
+
+  // Init presencas
+  alunos.forEach(a => {
+    if(!lancState.presencas[a.id]) lancState.presencas[a.id] = { status:'presente', obs:'' };
+    if(!lancState.pontos[a.id])    lancState.pontos[a.id]    = { valor:'', obs:'' };
+  });
+
+  const turmaChip = turmaAtiva
+    ? `<span class="chip ml-2" style="background:#e0f2fe;color:#0369a1;font-size:.8rem">${turmaAtiva.nome}</span>`
+    : '';
+
+  document.getElementById('lanc-body').innerHTML = `
+    <!-- PRESENÇA -->
+    <div class="card mb-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h3 class="section-title"><i class="fa fa-clipboard-check text-green-500"></i>Presença${turmaChip}
+          <span class="text-sm font-normal ml-2" style="color:var(--muted)">${alunos.length} aluno${alunos.length!==1?'s':''}</span>
+        </h3>
+        <div class="flex gap-2">
+          <button onclick="marcarTodos('presente')" class="btn btn-success btn-sm"><i class="fa fa-check"></i> Todos presentes</button>
+          <button onclick="marcarTodos('ausente')"  class="btn btn-danger btn-sm"><i class="fa fa-times"></i> Todos ausentes</button>
+        </div>
+      </div>
+      <div id="lista-presenca" class="space-y-2">
+        ${alunos.map(a => renderPresencaRow(a)).join('')}
+      </div>
+    </div>
+
+    <!-- CONTEÚDO -->
+    <div class="card mb-4">
+      <h3 class="section-title mb-3"><i class="fa fa-pencil-alt text-blue-500"></i>Conteúdo dado</h3>
+      <textarea id="lanc-conteudo" class="inp" rows="4" placeholder="Descreva o conteúdo ministrado nesta aula..." aria-label="Conteúdo ministrado">${lancState.conteudo}</textarea>
+    </div>
+
+    <!-- PONTOS -->
+    <div class="card">
+      <h3 class="section-title mb-4"><i class="fa fa-star text-yellow-500"></i>Pontos extras / Trabalhos</h3>
+      <div class="overflow-x-auto">
+        <table>
+          <thead><tr><th>Aluno</th><th style="width:120px">Pontos (0–10)</th><th>Observação</th><th style="width:80px">Total</th></tr></thead>
+          <tbody id="tabela-pontos">
+            ${alunos.map(a => renderPontosRow(a)).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function renderPresencaRow(a) {
+  const p = lancState.presencas[a.id]||{ status:'presente', obs:'' };
+  const foto = a.foto ? `<img src="${a.foto}" class="w-8 h-8 rounded-full object-cover flex-shrink-0"/>` : `<div class="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0" style="background:#0ea5e9">${a.nome[0]}</div>`;
+  return `<div class="flex flex-wrap items-center gap-3 p-2 rounded-xl" style="background:var(--bg)" id="row-${a.id}">
+    ${foto}
+    <span class="font-semibold text-sm flex-1 min-w-[120px]">${a.nome}</span>
+    <div class="flex gap-1">
+      ${['presente','ausente','justificado'].map(s => `
+        <button onclick="setPresenca('${a.id}','${s}')"
+          class="btn btn-sm px-2 py-1 text-xs font-bold ${p.status===s?getPresencaActive(s):'btn-ghost'}"
+          aria-label="${s}" aria-pressed="${p.status===s}">
+          ${s==='presente'?'✓ Presente':s==='ausente'?'✗ Ausente':'★ Justif.'}
+        </button>`).join('')}
+    </div>
+    ${p.status==='justificado'?`<input class="inp text-xs" style="max-width:180px" placeholder="Justificativa..." value="${p.obs||''}" oninput="setPresencaObs('${a.id}',this.value)" aria-label="Justificativa"/>`:
+      p.status==='ausente'?`<input class="inp text-xs" style="max-width:180px" placeholder="Observação..." value="${p.obs||''}" oninput="setPresencaObs('${a.id}',this.value)" aria-label="Observação"/>`:
+      ''}
+  </div>`;
+}
+
+function getPresencaActive(s) {
+  return s==='presente'?'btn-success':s==='ausente'?'btn-danger':'btn-primary';
+}
+
+function renderPontosRow(a) {
+  const p = lancState.pontos[a.id]||{ valor:'', obs:'' };
+  return `<tr id="ptr-${a.id}">
+    <td class="font-semibold text-sm">${a.nome}</td>
+    <td><input type="number" min="0" max="10" step="0.5" value="${p.valor}" class="inp text-center" style="max-width:80px" oninput="setPontos('${a.id}','valor',this.value)" aria-label="Pontos de ${a.nome}"/></td>
+    <td><input type="text" value="${p.obs||''}" class="inp text-sm" placeholder="Observação..." oninput="setPontos('${a.id}','obs',this.value)" aria-label="Observação pontos ${a.nome}"/></td>
+    <td class="text-center font-bold text-blue-500" id="ptotal-${a.id}">${p.valor||0}</td>
+  </tr>`;
+}
+
+function setPresenca(alunoId, status) {
+  lancState.presencas[alunoId] = { status, obs: lancState.presencas[alunoId]?.obs||'' };
+  const d = loadData();
+  const disc = d.disciplinas.find(x=>x.id===lancState.disciplinaId);
+  const turmaIds = disc ? (disc.turmaIds || (disc.turmaId ? [disc.turmaId] : [])) : [];
+  // Busca aluno no escopo correto
+  let alunos;
+  if(lancState.turmaId) {
+    alunos = d.alunos.filter(a=>a.turmaId===lancState.turmaId);
+  } else if(turmaIds.length===1) {
+    alunos = d.alunos.filter(a=>a.turmaId===turmaIds[0]);
+  } else {
+    alunos = d.alunos;
+  }
+  const a = alunos.find(x=>x.id===alunoId);
+  if(a) { const row = document.getElementById('row-'+alunoId); if(row) row.outerHTML = renderPresencaRow(a); }
+}
+
+function setPresencaObs(alunoId, val) {
+  if(lancState.presencas[alunoId]) lancState.presencas[alunoId].obs = val;
+}
+
+function marcarTodos(status) {
+  Object.keys(lancState.presencas).forEach(id => lancState.presencas[id] = { status, obs:'' });
+  buildLancBody();
+}
+
+function setPontos(alunoId, field, val) {
+  if(!lancState.pontos[alunoId]) lancState.pontos[alunoId] = { valor:'', obs:'' };
+  lancState.pontos[alunoId][field] = val;
+  if(field==='valor') {
+    const el = document.getElementById('ptotal-'+alunoId);
+    if(el) el.textContent = val||0;
+  }
+}
+
+function salvarLancamento() {
+  if(!lancState.disciplinaId) { toast('Selecione uma disciplina','error'); return; }
+  if(!lancState.data) { toast('Informe a data','error'); return; }
+
+  // Valida seleção de turma quando há múltiplas
+  const d = loadData();
+  const disc = d.disciplinas.find(x=>x.id===lancState.disciplinaId);
+  const turmaIds = disc ? (disc.turmaIds || (disc.turmaId ? [disc.turmaId] : [])) : [];
+  if(turmaIds.length > 1 && !lancState.turmaId) {
+    toast('Selecione a turma antes de salvar','error'); return;
+  }
+
+  const conteudo = document.getElementById('lanc-conteudo')?.value?.trim()||'';
+  lancState.conteudo = conteudo;
+  if(!conteudo) { toast('Informe o conteúdo dado na aula','error'); return; }
+
+  const id = lancState.editId||uid();
+  d.lancamentos = d.lancamentos.filter(l => l.id !== lancState.editId);
+  d.lancamentos.push({
+    id, disciplinaId:lancState.disciplinaId,
+    turmaId: lancState.turmaId || (turmaIds.length===1 ? turmaIds[0] : null),
+    data:lancState.data,
+    presencas:JSON.parse(JSON.stringify(lancState.presencas)),
+    conteudo: lancState.conteudo,
+    pontos:   JSON.parse(JSON.stringify(lancState.pontos)),
+    criadoEm: new Date().toISOString()
+  });
+
+  saveData(d);
+  lancState = { disciplinaId:null, turmaId:null, data:today(), presencas:{}, conteudo:'', pontos:{} };
+  toast('Lançamento salvo com sucesso! 🎉','success');
+  goTo('dashboard');
+}
+
+function editLancamento(id) {
+  goTo('lancamento');
+  setTimeout(()=>renderLancamento(id),50);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  HISTÓRICO
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderHistorico() {
+  const d = loadData();
+  const discOpts = d.disciplinas.map(di=>`<option value="${di.id}">${di.nome}</option>`).join('');
+  const turmaOpts = d.turmas.map(t=>`<option value="${t.id}">${t.nome}</option>`).join('');
+  document.getElementById('hist-content').innerHTML = `
+    <div class="card-sm mb-4 grid sm:grid-cols-4 gap-3">
+      <div>
+        <label class="inp-label">Data início</label>
+        <input id="h-di" type="date" class="inp" aria-label="Data início filtro"/>
+      </div>
+      <div>
+        <label class="inp-label">Data fim</label>
+        <input id="h-df" type="date" class="inp" value="${today()}" aria-label="Data fim filtro"/>
+      </div>
+      <div>
+        <label class="inp-label">Disciplina</label>
+        <select id="h-disc" class="inp" aria-label="Filtrar disciplina">
+          <option value="">Todas</option>${discOpts}
+        </select>
+      </div>
+      <div>
+        <label class="inp-label">Turma</label>
+        <select id="h-turma" class="inp" aria-label="Filtrar turma">
+          <option value="">Todas</option>${turmaOpts}
+        </select>
+      </div>
+    </div>
+    <button onclick="filtrarHistorico()" class="btn btn-primary btn-sm mb-4"><i class="fa fa-filter"></i> Filtrar</button>
+    <div id="hist-lista"></div>
+  `;
+  filtrarHistorico();
+}
+
+function filtrarHistorico() {
+  const d   = loadData();
+  const di  = document.getElementById('h-di').value;
+  const df  = document.getElementById('h-df').value;
+  const discF  = document.getElementById('h-disc').value;
+  const turmaF = document.getElementById('h-turma').value;
+  let lista = [...d.lancamentos].sort((a,b)=>b.data.localeCompare(a.data));
+  if(di)     lista = lista.filter(l=>l.data>=di);
+  if(df)     lista = lista.filter(l=>l.data<=df);
+  if(discF)  lista = lista.filter(l=>l.disciplinaId===discF);
+  if(turmaF) lista = lista.filter(l=>l.turmaId===turmaF);
+
+  const el = document.getElementById('hist-lista');
+  if(!lista.length) { el.innerHTML=`<div class="card text-center py-10 text-gray-400">Nenhum lançamento encontrado para o período.</div>`; return; }
+
+  el.innerHTML = lista.map(l => {
+    const disc = d.disciplinas.find(x=>x.id===l.disciplinaId);
+    const turmaLanc = l.turmaId ? d.turmas.find(t=>t.id===l.turmaId) : null;
+    const presTotal = Object.keys(l.presencas||{}).length;
+    const presentes = Object.values(l.presencas||{}).filter(v=>v.status==='presente').length;
+    const ausentes  = Object.values(l.presencas||{}).filter(v=>v.status==='ausente').length;
+    const justif    = Object.values(l.presencas||{}).filter(v=>v.status==='justificado').length;
+    return `<div class="card mb-3">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="color-dot w-4 h-4 flex-shrink-0" style="background:${disc?.cor||'#0ea5e9'}"></span>
+          <div>
+            <div class="font-bold flex items-center gap-2">
+              ${disc?disc.nome:'Disciplina removida'}
+              ${turmaLanc?`<span class="chip text-xs" style="background:#e0f2fe;color:#0369a1">${turmaLanc.nome}</span>`:''}
+            </div>
+            <div class="text-sm" style="color:var(--muted)">${fmtDate(l.data)}</div>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="editLancamento('${l.id}')" class="btn btn-ghost btn-sm"><i class="fa fa-edit"></i> Editar</button>
+          <button onclick="deleteLancamento('${l.id}')" class="btn btn-danger btn-sm"><i class="fa fa-trash"></i></button>
+          <button onclick="gerarPDF('${l.id}')" class="btn btn-warning btn-sm"><i class="fa fa-file-pdf"></i> PDF</button>
+        </div>
+      </div>
+      <hr class="divider" style="margin:12px 0"/>
+      <div class="flex flex-wrap gap-3 text-sm mb-2">
+        <span class="chip badge-presente">✓ ${presentes} presentes</span>
+        <span class="chip badge-ausente">✗ ${ausentes} ausentes</span>
+        ${justif?`<span class="chip badge-justif">★ ${justif} justif.</span>`:''}
+        <span class="chip badge-nd">${presTotal} total</span>
+      </div>
+      <div class="text-sm mt-2">
+        <span class="font-bold" style="color:var(--muted)">Conteúdo:</span>
+        <span class="ml-1">${l.conteudo||'—'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function deleteLancamento(id) {
+  if(!await confirm('Excluir este lançamento?')) return;
+  const d = loadData();
+  d.lancamentos = d.lancamentos.filter(l=>l.id!==id);
+  saveData(d); filtrarHistorico();
+  toast('Lançamento excluído','info');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  RELATÓRIOS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let chartPresenca = null;
+
+function renderRelatorios() {
+  const d = loadData();
+  const turmasOpts = d.turmas.map(t=>`<option value="${t.id}">${t.nome}</option>`).join('');
+  const discOpts   = d.disciplinas.map(di=>`<option value="${di.id}">${di.nome}</option>`).join('');
+  document.getElementById('rel-content').innerHTML = `
+    <div class="card-sm mb-4 grid sm:grid-cols-2 gap-3">
+      <div>
+        <label class="inp-label">Turma</label>
+        <select id="r-turma" class="inp" onchange="gerarRelatorio()" aria-label="Turma relatório">
+          <option value="">Todas as turmas</option>${turmasOpts}
+        </select>
+      </div>
+      <div>
+        <label class="inp-label">Disciplina</label>
+        <select id="r-disc" class="inp" onchange="gerarRelatorio()" aria-label="Disciplina relatório">
+          <option value="">Todas as disciplinas</option>${discOpts}
+        </select>
+      </div>
+    </div>
+    <div id="rel-body"></div>
+  `;
+  gerarRelatorio();
+}
+
+function gerarRelatorio() {
+  const d = loadData();
+  const turmaFiltro = document.getElementById('r-turma').value;
+  const discFiltro  = document.getElementById('r-disc').value;
+
+  let alunos = d.alunos;
+  if(turmaFiltro) alunos = alunos.filter(a=>a.turmaId===turmaFiltro);
+
+  let lancamentos = d.lancamentos;
+  if(discFiltro)  lancamentos = lancamentos.filter(l=>l.disciplinaId===discFiltro);
+  if(turmaFiltro) {
+    const discsDaTurma = d.disciplinas
+      .filter(di => (di.turmaIds||[]).includes(turmaFiltro) || di.turmaId===turmaFiltro)
+      .map(di=>di.id);
+    lancamentos = lancamentos.filter(l=>discsDaTurma.includes(l.disciplinaId));
+  }
+
+  // Calcular presença por aluno
+  const stats = alunos.map(a => {
+    let total=0, presentes=0, ausentes=0, justif=0;
+    lancamentos.forEach(l => {
+      const p = l.presencas?.[a.id];
+      if(!p) return;
+      total++;
+      if(p.status==='presente')    presentes++;
+      else if(p.status==='ausente') ausentes++;
+      else if(p.status==='justificado') justif++;
+    });
+    const pct = total>0 ? Math.round(presentes/total*100) : null;
+    return { ...a, total, presentes, ausentes, justif, pct };
+  }).filter(a=>a.total>0).sort((a,b)=>(a.pct||0)-(b.pct||0));
+
+  const el = document.getElementById('rel-body');
+  if(!stats.length) {
+    el.innerHTML=`<div class="card text-center py-10 text-gray-400">Sem dados para o filtro selecionado.</div>`;
+    return;
+  }
+
+  el.innerHTML = `
+    <!-- Chart -->
+    <div class="card mb-6">
+      <h3 class="section-title mb-4"><i class="fa fa-chart-bar text-blue-500"></i>% de Presença por Aluno</h3>
+      <canvas id="chart-presenca" height="120"></canvas>
+    </div>
+
+    <!-- Table -->
+    <div class="card p-0 overflow-hidden mb-4">
+      <table>
+        <thead><tr><th>Aluno</th><th>Aulas</th><th>Presenças</th><th>Faltas</th><th>Justif.</th><th>% Presença</th></tr></thead>
+        <tbody>
+          ${stats.map(a => {
+            const cor = a.pct>=75 ? '#22c55e' : a.pct>=50 ? '#f59e0b' : '#ef4444';
+            return `<tr>
+              <td class="font-semibold">${a.nome}</td>
+              <td>${a.total}</td>
+              <td><span class="chip badge-presente">${a.presentes}</span></td>
+              <td><span class="chip badge-ausente">${a.ausentes}</span></td>
+              <td><span class="chip badge-justif">${a.justif}</span></td>
+              <td>
+                <div class="flex items-center gap-2">
+                  <div class="flex-1 h-2 rounded-full" style="background:var(--border)">
+                    <div class="h-2 rounded-full" style="width:${a.pct||0}%;background:${cor}"></div>
+                  </div>
+                  <span class="text-sm font-bold" style="color:${cor}">${a.pct!=null?a.pct+'%':'—'}</span>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+    <button onclick="exportCSVRelatorio()" class="btn btn-ghost btn-sm"><i class="fa fa-file-csv"></i> Exportar CSV</button>
+  `;
+
+  // Chart
+  if(chartPresenca) { chartPresenca.destroy(); chartPresenca=null; }
+  const ctx = document.getElementById('chart-presenca').getContext('2d');
+  chartPresenca = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: stats.map(a=>a.nome.split(' ')[0]),
+      datasets:[{
+        label:'% Presença',
+        data: stats.map(a=>a.pct||0),
+        backgroundColor: stats.map(a=>a.pct>=75?'#22c55e':a.pct>=50?'#f59e0b':'#ef4444'),
+        borderRadius:8
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:true,
+      plugins:{ legend:{display:false} },
+      scales:{ y:{ min:0, max:100, ticks:{ callback:v=>v+'%' } } }
+    }
+  });
+
+  // Store stats for CSV export
+  window._relStats = stats;
+}
+
+function exportCSVRelatorio() {
+  if(!window._relStats) return;
+  const rows = [['Nome','Matrícula','Total Aulas','Presenças','Faltas','Justificadas','% Presença']];
+  window._relStats.forEach(a => rows.push([a.nome, a.matricula, a.total, a.presentes, a.ausentes, a.justif, (a.pct||0)+'%']));
+  downloadCSV(rows, 'relatorio_presenca.csv');
+  toast('CSV exportado!','success');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  EXPORTAR / IMPORTAR
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function renderExportar() {
+  const d = loadData();
+  document.getElementById('exp-content').innerHTML = `
+    <div class="grid sm:grid-cols-2 gap-6">
+
+      <div class="card">
+        <h3 class="section-title mb-3"><i class="fa fa-download text-blue-500"></i>Exportar</h3>
+        <p class="text-sm mb-4" style="color:var(--muted)">Faça backup completo dos seus dados em JSON ou exporte presenças em CSV.</p>
+        <div class="space-y-3">
+          <button onclick="exportBackup()" class="btn btn-primary w-full"><i class="fa fa-file-code"></i> Backup completo (JSON)</button>
+          <button onclick="exportCSVPresencas()" class="btn btn-ghost w-full"><i class="fa fa-file-csv"></i> Exportar presenças (CSV)</button>
+          <button onclick="exportCSVPontos()" class="btn btn-ghost w-full"><i class="fa fa-file-csv"></i> Exportar pontos (CSV)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="section-title mb-3"><i class="fa fa-upload text-green-500"></i>Importar backup</h3>
+        <p class="text-sm mb-4" style="color:var(--muted)">Restaure dados de um backup JSON previamente gerado.</p>
+        <div class="mb-4">
+          <label class="inp-label">Arquivo JSON</label>
+          <input type="file" id="imp-file" accept=".json" class="inp" aria-label="Arquivo de backup JSON"/>
+        </div>
+        <button onclick="importBackup()" class="btn btn-warning w-full"><i class="fa fa-file-import"></i> Importar backup</button>
+      </div>
+
+      <div class="card sm:col-span-2">
+        <h3 class="section-title mb-3"><i class="fa fa-info-circle text-gray-400"></i>Resumo dos dados</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          ${[['Turmas',d.turmas.length],['Alunos',d.alunos.length],['Disciplinas',d.disciplinas.length],['Lançamentos',d.lancamentos.length]].map(([l,v])=>
+            `<div class="card-sm text-center"><div class="text-2xl font-bold">${v}</div><div class="text-xs font-semibold" style="color:var(--muted)">${l}</div></div>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function exportBackup() {
+  const d = loadData();
+  const blob = new Blob([JSON.stringify(d, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `diario_backup_${today()}.json`;
+  a.click();
+  toast('Backup exportado!','success');
+}
+
+async function importBackup() {
+  const file = document.getElementById('imp-file').files[0];
+  if(!file) { toast('Selecione um arquivo JSON','error'); return; }
+  if(!await confirm('Importar este backup? Os dados atuais serão substituídos.')) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      saveData(data);
+      toast('Backup importado com sucesso!','success');
+      renderExportar();
+    } catch { toast('Arquivo inválido','error'); }
+  };
+  reader.readAsText(file);
+}
+
+function exportCSVPresencas() {
+  const d = loadData();
+  const rows = [['Data','Disciplina','Turma','Aluno','Matrícula','Status','Observação']];
+  d.lancamentos.sort((a,b)=>a.data.localeCompare(b.data)).forEach(l => {
+    const disc  = d.disciplinas.find(x=>x.id===l.disciplinaId);
+    const turmaIds = disc ? (disc.turmaIds || (disc.turmaId ? [disc.turmaId] : [])) : [];
+    const turmasNomes = turmaIds.map(tid=>d.turmas.find(t=>t.id===tid)?.nome).filter(Boolean).join('; ');
+    Object.entries(l.presencas||{}).forEach(([aid, p]) => {
+      const aluno = d.alunos.find(a=>a.id===aid);
+      rows.push([fmtDate(l.data), disc?.nome||'', turmasNomes, aluno?.nome||aid, aluno?.matricula||'', p.status, p.obs||'']);
+    });
+  });
+  downloadCSV(rows, `presencas_${today()}.csv`);
+  toast('CSV de presenças exportado!','success');
+}
+
+function exportCSVPontos() {
+  const d = loadData();
+  const rows = [['Data','Disciplina','Turma','Aluno','Matrícula','Pontos','Observação']];
+  d.lancamentos.sort((a,b)=>a.data.localeCompare(b.data)).forEach(l => {
+    const disc  = d.disciplinas.find(x=>x.id===l.disciplinaId);
+    const turmaIds = disc ? (disc.turmaIds || (disc.turmaId ? [disc.turmaId] : [])) : [];
+    const turmasNomes = turmaIds.map(tid=>d.turmas.find(t=>t.id===tid)?.nome).filter(Boolean).join('; ');
+    Object.entries(l.pontos||{}).forEach(([aid, p]) => {
+      if(!p.valor && !p.obs) return;
+      const aluno = d.alunos.find(a=>a.id===aid);
+      rows.push([fmtDate(l.data), disc?.nome||'', turmasNomes, aluno?.nome||aid, aluno?.matricula||'', p.valor||0, p.obs||'']);
+    });
+  });
+  downloadCSV(rows, `pontos_${today()}.csv`);
+  toast('CSV de pontos exportado!','success');
+}
+
+function downloadCSV(rows, filename) {
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const bom = '\uFEFF'; // BOM for Excel
+  const blob = new Blob([bom+csv], { type:'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  PDF DO DIA
+// ═══════════════════════════════════════════════════════════════════════════════
+
+function gerarPDF(lancId) {
+  const d = loadData();
+  const l = d.lancamentos.find(x=>x.id===lancId);
+  if(!l) return;
+  const disc  = d.disciplinas.find(x=>x.id===l.disciplinaId);
+  const turmaIds = disc ? (disc.turmaIds || (disc.turmaId ? [disc.turmaId] : [])) : [];
+  const turmasNomes = turmaIds.map(tid=>d.turmas.find(t=>t.id===tid)?.nome).filter(Boolean).join(', ');
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const margin = 20;
+  let y = 20;
+
+  // Header
+  doc.setFillColor(3,105,161);
+  doc.rect(0,0,210,28,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(16);
+  doc.setFont('helvetica','bold');
+  doc.text('Diário do Professor', margin, 14);
+  doc.setFontSize(10);
+  doc.setFont('helvetica','normal');
+  doc.text(d.colegio||'', margin, 22);
+  y = 38;
+
+  doc.setTextColor(30,41,59);
+  doc.setFontSize(12);
+  doc.setFont('helvetica','bold');
+  doc.text(`Disciplina: ${disc?.nome||'—'}`, margin, y); y+=7;
+  doc.setFont('helvetica','normal');
+  doc.text(`Turma: ${turmasNomes||'—'}   |   Data: ${fmtDate(l.data)}`, margin, y); y+=10;
+
+  // Presença
+  doc.setFontSize(11);
+  doc.setFont('helvetica','bold');
+  doc.text('Presença', margin, y); y+=7;
+  doc.setFontSize(9);
+  doc.setFont('helvetica','normal');
+
+  Object.entries(l.presencas||{}).forEach(([aid, p]) => {
+    const aluno = d.alunos.find(a=>a.id===aid);
+    const linha = `${aluno?.nome||aid} — ${p.status.toUpperCase()}${p.obs?' ('+p.obs+')':''}`;
+    doc.text(linha, margin+4, y); y+=6;
+    if(y>270) { doc.addPage(); y=20; }
+  });
+
+  y+=4;
+  doc.setFont('helvetica','bold');
+  doc.text('Conteúdo ministrado:', margin, y); y+=6;
+  doc.setFont('helvetica','normal');
+  const linhas = doc.splitTextToSize(l.conteudo||'—', 170);
+  doc.text(linhas, margin+4, y); y += linhas.length*6+6;
+
+  // Pontos
+  const comPontos = Object.entries(l.pontos||{}).filter(([_,p])=>p.valor);
+  if(comPontos.length) {
+    if(y>250) { doc.addPage(); y=20; }
+    doc.setFont('helvetica','bold');
+    doc.text('Pontos extras:', margin, y); y+=6;
+    doc.setFont('helvetica','normal');
+    comPontos.forEach(([aid, p]) => {
+      const aluno = d.alunos.find(a=>a.id===aid);
+      doc.text(`${aluno?.nome||aid}: ${p.valor} pts${p.obs?' — '+p.obs:''}`, margin+4, y); y+=6;
+    });
+  }
+
+  doc.save(`diario_${l.data}_${disc?.nome||'aula'}.pdf`);
+  toast('PDF gerado!','success');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  INIT — check session persistence
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// Attempt to resume session from sessionStorage
+const sess = sessionStorage.getItem('dp_session');
+if(sess) {
+  try {
+    const s = JSON.parse(sess);
+    CURRENT_USER = s;
+    KEY = 'diario_' + s.username;
+    document.getElementById('login-screen').style.display='none';
+    startApp();
+  } catch { /* ignore */ }
+}
+
+// Save session on login
+const origStart = startApp;
+window.startApp = function() {
+  sessionStorage.setItem('dp_session', JSON.stringify(CURRENT_USER));
+  origStart();
+};
+
+const origLogout = doLogout;
+window.doLogout = function() {
+  sessionStorage.removeItem('dp_session');
+  origLogout();
+};
+</script>
+
+<!--
+═══════════════════════════════════════════════════════════════════════
+ COMO USAR — Instruções rápidas
+═══════════════════════════════════════════════════════════════════════
+
+1. PRIMEIRO ACESSO
+   - Clique em "Cadastrar-se" e crie sua conta de professor.
+   - Após criar a conta, faça login com seu usuário e senha.
+
+2. CONFIGURAÇÃO INICIAL (menu lateral)
+   - Colégio: informe o nome da sua escola.
+   - Turmas: cadastre suas turmas (ex: "3º A", "2025").
+   - Alunos: cadastre os alunos vinculando-os às turmas.
+     Dica: use o botão "Importar CSV" com colunas nome,matricula.
+   - Disciplinas: cadastre cada matéria escolhendo o dia fixo
+     da semana e uma cor de identificação.
+
+3. LANÇAMENTO DIÁRIO
+   - Acesse "Lançamento do Dia" no menu.
+   - Selecione a disciplina e a data.
+   - ⚠️ Se a data não corresponder ao dia da disciplina,
+     um aviso amarelo aparecerá — você ainda pode salvar.
+   - Marque a presença de cada aluno (presente/ausente/justificado).
+   - Use "Marcar todos presentes" para agilizar.
+   - Preencha o conteúdo dado (obrigatório).
+   - Opcionalmente registre pontos extras.
+   - Clique em "Salvar lançamento".
+
+4. HISTÓRICO
+   - Filtre lançamentos por período e disciplina.
+   - Edite ou exclua lançamentos existentes.
+   - Gere PDF de qualquer dia com um clique.
+
+5. RELATÓRIOS
+   - Visualize o gráfico de % de presença por aluno.
+   - Filtre por turma ou disciplina.
+   - Exporte em CSV.
+
+6. BACKUP
+   - "Backup completo (JSON)": salva todos os dados.
+   - "Importar backup": restaura de um JSON anterior.
+   - Cada professor tem seus dados separados no localStorage.
+
+7. MÚLTIPLOS PROFESSORES
+   - Cada usuário tem seus dados isolados.
+   - O sistema de login usa hash SHA-256 para as senhas.
+
+Atalhos:
+  - 🌙/☀️ no cabeçalho: alternar tema claro/escuro
+  - "Backup" no cabeçalho: acesso rápido à tela de exportação
+═══════════════════════════════════════════════════════════════════════
+-->
+
+</body>
+</html>
